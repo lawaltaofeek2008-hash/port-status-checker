@@ -1,0 +1,125 @@
+v# TCP Port Checker
+
+A small Python script that checks whether a TCP port (or a small range of ports) on a host is **Open** or **Closed**. It uses only the standard library (`socket`), so there is nothing to install.
+
+## ⚠️ Permission note
+
+**Only use this tool on systems you own or have explicit permission to test.**
+
+Scanning other people's systems without permission may be illegal and may violate acceptable-use policies. Safe targets for practice:
+
+- `127.0.0.1` (your own computer)
+- `scanme.nmap.org` (the Nmap project allows practice scans of this host)
+
+For any other host the script shows a warning and asks you to confirm that you own it or have permission. It scans nothing unless you do.
+
+## Requirements
+
+- Python 3.8 or newer
+
+## How to run
+
+Pass the host and port on the command line:
+
+```bash
+python port_check.py 127.0.0.1 8000          # one port
+python port_check.py 127.0.0.1 20-25         # a range
+python port_check.py scanme.nmap.org 22      # practice host
+```
+
+Or run it with no arguments and answer the prompts:
+
+```bash
+python port_check.py
+Host (e.g. 127.0.0.1 or scanme.nmap.org): 127.0.0.1
+Port or range (e.g. 80 or 20-25): 22
+```
+
+Rules:
+
+- Ports must be between 1 and 65535.
+- A range can cover **at most 100 ports**.
+- Each connection attempt has a **1-second timeout**.
+- Exit codes: `0` finished, `1` cancelled or permission not confirmed, `2` invalid input or unresolvable host.
+
+## How it works
+
+1. Resolves the host name to an IPv4 address with `socket.gethostbyname`.
+2. For each port, creates a TCP socket, sets a 1-second timeout, and calls `connect_ex((ip, port))`.
+3. A result of `0` means the connection succeeded, so the port is printed as **Open**. Any other result is **Closed**.
+
+Note that "Closed" can also mean the port is filtered by a firewall or the connection timed out; this simple check cannot tell those cases apart.
+
+## Sample output
+
+Test with a local web server. In one terminal:
+
+```bash
+python -m http.server 8000
+```
+
+In another terminal, while the server is running:
+
+```
+$ python port_check.py 127.0.0.1 7999-8001
+
+Checking 127.0.0.1 (127.0.0.1), ports 7999-8001, timeout 1s
+
+127.0.0.1:7999  Closed
+127.0.0.1:8000  Open
+127.0.0.1:8001  Closed
+```
+
+Stop the server with `Ctrl+C`, then run the check again:
+
+```
+$ python port_check.py 127.0.0.1 8000
+
+Checking 127.0.0.1 (127.0.0.1), ports 8000-8000, timeout 1s
+
+127.0.0.1:8000  Closed
+```
+
+A range of common ports (labels are shown for 22, 80 and 443):
+
+```
+$ python port_check.py 127.0.0.1 20-25
+
+Checking 127.0.0.1 (127.0.0.1), ports 20-25, timeout 1s
+
+127.0.0.1:20    Closed
+127.0.0.1:21    Closed
+127.0.0.1:22    Closed  (SSH)
+127.0.0.1:23    Closed
+127.0.0.1:24    Closed
+127.0.0.1:25    Closed
+```
+
+Error handling (no crashes):
+
+```
+$ python port_check.py not-a-real-host.invalid 80 --i-have-permission
+Error: Could not resolve host name 'not-a-real-host.invalid'. Check the spelling and your internet connection.
+
+$ python port_check.py 127.0.0.1 1-500
+Error: Range covers 500 ports; the limit is 100.
+
+$ python port_check.py 127.0.0.1 70000
+Error: Port 70000 is out of range (1-65535).
+```
+
+## What ports 22, 80 and 443 are normally used for
+
+| Port | Service | Normally used for |
+|------|---------|-------------------|
+| 22   | SSH     | Secure remote login and command-line access, also used for secure file transfer (SFTP/SCP) |
+| 80   | HTTP    | Regular, unencrypted web traffic |
+| 443  | HTTPS   | Encrypted web traffic (HTTP over TLS), used by most websites today |
+
+An open port only means something is listening there. It does not by itself mean the service is vulnerable.
+
+## Checklist
+
+- [x] Port 8000 shows **Open** while `python -m http.server 8000` runs, and **Closed** after it stops.
+- [x] A wrong host name prints a clear error instead of crashing.
+- [x] The README states the tool may only be used on systems you own or may test.
